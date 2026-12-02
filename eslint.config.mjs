@@ -11,7 +11,7 @@ const config = [
       "no-empty": ["error", { allowEmptyCatch: false }],
     },
   },
-  { ignores: [".next/**", "node_modules/**", "drizzle/**", "data/**", "backups/**", "artifacts/**", "next-env.d.ts"] },
+  { ignores: [".next/**", "node_modules/**", "drizzle/**", "data/**", "backups/**", "artifacts/**", "next-env.d.ts", "utd/**"] },
 ];
 
 export default config;

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#4f46e5"/>
+  <circle cx="256" cy="226" r="118" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="30"/>
+  <path d="M256 108a118 118 0 0 1 102 177" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round"/>
+  <path d="m203 228 38 38 72-76" fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="256" y="430" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="88" font-weight="800" letter-spacing="6" fill="#ffffff">UTD</text>
+</svg>
