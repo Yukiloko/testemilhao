@@ -88,7 +88,7 @@ export default function SettingsPage() {
           </ol>
         </section>
 
-        <p className="text-muted px-1 text-xs">UTD · versão 0.2</p>
+        <p className="text-muted px-1 text-xs">UTD · versão 0.3</p>
       </div>
     </>
   );

@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import { EventRow } from "@/components/event-ui";
 import { HabitRow, Loading, PageHeader } from "@/components/habit-ui";
 import { QuickAdd, TaskGroup, TaskRow } from "@/components/task-ui";
 import { formatLongDate, toDateKey } from "@/lib/dates";
+import { eventPhases, eventsOn } from "@/lib/events";
 import { dayProgress, isDueOn } from "@/lib/habits";
 import { liveHabits, liveLists, liveTasks, useAppState } from "@/lib/store";
 import { bucketOf, compareTasks, isOpen } from "@/lib/tasks";
-import { useToday } from "@/lib/use-today";
+import { useNowMinutes, useToday } from "@/lib/use-today";
 
 export default function TodayPage() {
   const today = useToday();
-  const { status, error, tasks, lists, habits, checkinIndex } = useAppState();
+  const now = useNowMinutes();
+  const { status, error, tasks, lists, habits, events, checkinIndex } = useAppState();
 
   const listsById = useMemo(() => new Map(liveLists(lists).map((l) => [l.id, l])), [lists]);
   const view = useMemo(() => {
@@ -26,6 +29,8 @@ export default function TodayPage() {
     };
   }, [tasks, today]);
   const activeHabits = useMemo(() => liveHabits(habits).filter((h) => !h.archived), [habits]);
+  const todayEvents = useMemo(() => (today ? eventsOn(events, today) : []), [events, today]);
+  const phases = useMemo(() => (now === null ? new Map() : eventPhases(todayEvents, now)), [todayEvents, now]);
 
   if (status === "loading" || !today || !view) return <Loading />;
 
@@ -44,6 +49,22 @@ export default function TodayPage() {
       )}
 
       <QuickAdd placeholder="Adicionar tarefa para hoje" listId={null} dueDate={today} />
+
+      {todayEvents.length > 0 && (
+        <section className="mb-5">
+          <div className="mb-1.5 flex items-baseline justify-between px-1">
+            <h2 className="text-muted text-xs font-semibold tracking-wider uppercase">Agenda · {todayEvents.length}</h2>
+            <Link href="/agenda/" className="text-xs font-medium" style={{ color: "var(--accent)" }}>
+              Ver semana
+            </Link>
+          </div>
+          <ul className="surface divide-y px-3">
+            {todayEvents.map((e) => (
+              <EventRow key={e.id} event={e} phase={phases.get(e.id)} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {openCount === 0 && (
         <p className="surface text-muted mb-5 px-5 py-8 text-center text-sm">

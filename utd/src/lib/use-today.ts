@@ -36,3 +36,22 @@ export function useToday(): string | null {
 
   return today;
 }
+
+/** Minutes since local midnight, refreshed every 30 s (for the "now" line and past/next events). */
+export function useNowMinutes(): number | null {
+  const [minutes, setMinutes] = useState<number | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const d = new Date();
+      setMinutes(d.getHours() * 60 + d.getMinutes());
+    };
+    read();
+    const id = setInterval(read, 30_000);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, []);
+  return minutes;
+}

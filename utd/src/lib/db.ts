@@ -3,9 +3,9 @@
  * Supabase sync will later push/pull rows whose `updatedAt` changed.
  */
 const DB_NAME = "utd";
-// v2 adds lists and tasks; the upgrade only creates missing stores, so existing data stays.
-const DB_VERSION = 2;
-export const STORES = ["habits", "checkins", "lists", "tasks"] as const;
+// v2 added lists and tasks, v3 events. The upgrade only creates missing stores, so existing data stays.
+const DB_VERSION = 3;
+export const STORES = ["habits", "checkins", "lists", "tasks", "events"] as const;
 export type StoreName = (typeof STORES)[number];
 
 let dbPromise: Promise<IDBDatabase> | null = null;

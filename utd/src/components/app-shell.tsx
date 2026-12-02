@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType, ReactNode, SVGProps } from "react";
-import { CheckCircleIcon, ListIcon, SettingsIcon, SunIcon } from "./icons";
+import { CalendarIcon, CheckCircleIcon, ListIcon, SettingsIcon, SunIcon } from "./icons";
 
 interface Tab {
   href: string;
@@ -14,6 +14,7 @@ interface Tab {
 const TABS: Tab[] = [
   { href: "/", label: "Hoje", Icon: SunIcon },
   { href: "/tarefas/", label: "Tarefas", Icon: ListIcon },
+  { href: "/agenda/", label: "Agenda", Icon: CalendarIcon },
   { href: "/habitos/", label: "Hábitos", Icon: CheckCircleIcon },
   { href: "/ajustes/", label: "Ajustes", Icon: SettingsIcon },
 ];
@@ -23,9 +24,11 @@ function isActive(pathname: string, href: string) {
   return pathname.startsWith(href.replace(/\/$/, ""));
 }
 
-/** Same four tabs everywhere: a side menu on wide screens, a bottom bar on the phone. */
+/** Same five tabs everywhere: a side menu on wide screens, a bottom bar on the phone. */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
+  // The week grid fills the screen; the event form below it is a normal page.
+  const fullHeight = pathname === "/agenda" || pathname === "/agenda/";
 
   return (
     <div className="min-h-dvh md:flex">
@@ -55,14 +58,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
 
-      <main className="mx-auto w-full max-w-3xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28 md:px-10 md:pt-10 md:pb-12">{children}</main>
+      <main
+        className={`mx-auto w-full px-4 pt-[max(1.25rem,env(safe-area-inset-top))] md:px-10 md:pt-10 ${
+          fullHeight ? "max-w-7xl pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-6" : "max-w-3xl pb-28 md:pb-12"
+        }`}
+      >
+        {children}
+      </main>
 
       <nav
         aria-label="Principal"
         className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t backdrop-blur-xl md:hidden"
         style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--surface) 88%, transparent)" }}
       >
-        <ul className="mx-auto grid max-w-md grid-cols-4">
+        <ul className="mx-auto grid max-w-md grid-cols-5">
           {TABS.map(({ href, label, Icon }) => {
             const active = isActive(pathname, href);
             return (

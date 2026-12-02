@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { getAll, putMany, type StoreName } from "./db";
 import { checkinKey, indexCheckins } from "./habits";
 import { completionPatch } from "./tasks";
-import type { Checkin, Habit, HabitInput, Task, TaskInput, TaskList } from "./types";
+import type { CalendarEvent, Checkin, EventInput, Habit, HabitInput, Task, TaskInput, TaskList } from "./types";
 
 export interface AppState {
   status: "loading" | "ready" | "error";
@@ -13,11 +13,12 @@ export interface AppState {
   checkins: Checkin[];
   lists: TaskList[];
   tasks: Task[];
+  events: CalendarEvent[];
   /** Active (non-deleted) check-ins by `${habitId}:${date}`. */
   checkinIndex: ReadonlyMap<string, Checkin>;
 }
 
-const EMPTY: AppState = { status: "loading", error: null, habits: [], checkins: [], lists: [], tasks: [], checkinIndex: new Map() };
+const EMPTY: AppState = { status: "loading", error: null, habits: [], checkins: [], lists: [], tasks: [], events: [], checkinIndex: new Map() };
 
 let state: AppState = EMPTY;
 let loadStarted = false;
@@ -31,13 +32,14 @@ function setState(next: Partial<AppState>) {
 
 async function load() {
   try {
-    const [habits, checkins, lists, tasks] = await Promise.all([
+    const [habits, checkins, lists, tasks, events] = await Promise.all([
       getAll<Habit>("habits"),
       getAll<Checkin>("checkins"),
       getAll<TaskList>("lists"),
       getAll<Task>("tasks"),
+      getAll<CalendarEvent>("events"),
     ]);
-    setState({ status: "ready", habits, checkins, lists, tasks });
+    setState({ status: "ready", habits, checkins, lists, tasks, events });
   } catch (error) {
     // Without IndexedDB (private mode on some browsers) the app still works, in memory only.
     setState({ status: "ready", error: error instanceof Error ? error.message : String(error) });
@@ -72,7 +74,7 @@ function nextOrder(rows: readonly { order: number }[]) {
 }
 
 /** Replaces one row of a collection and saves it. */
-function saveRow<K extends "habits" | "lists" | "tasks">(key: K, row: AppState[K][number]) {
+function saveRow<K extends "habits" | "lists" | "tasks" | "events">(key: K, row: AppState[K][number]) {
   const rows = state[key] as { id: string }[];
   const exists = rows.some((r) => r.id === row.id);
   setState({ [key]: exists ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row] } as Partial<AppState>);
@@ -199,7 +201,26 @@ export function deleteTask(id: string) {
   updateTask(id, { deletedAt: now() });
 }
 
+/* ---------- Agenda ---------- */
+
+export function createEvent(input: EventInput): CalendarEvent {
+  const stamp = now();
+  const event: CalendarEvent = { ...input, title: input.title.trim(), location: input.location.trim(), id: crypto.randomUUID(), createdAt: stamp, updatedAt: stamp, deletedAt: null };
+  saveRow("events", event);
+  return event;
+}
+
+export function updateEvent(id: string, patch: Partial<EventInput>) {
+  const current = state.events.find((e) => e.id === id);
+  if (current) saveRow("events", { ...current, ...patch, updatedAt: now() });
+}
+
+export function deleteEvent(id: string) {
+  const current = state.events.find((e) => e.id === id);
+  if (current) saveRow("events", { ...current, deletedAt: now(), updatedAt: now() });
+}
+
 /** Full local backup, used by Ajustes → Exportar. */
 export function exportData() {
-  return { app: "UTD", version: 2, exportedAt: now(), lists: state.lists, tasks: state.tasks, habits: state.habits, checkins: state.checkins };
+  return { app: "UTD", version: 3, exportedAt: now(), lists: state.lists, tasks: state.tasks, events: state.events, habits: state.habits, checkins: state.checkins };
 }

@@ -73,3 +73,16 @@ export interface Task extends SyncFields {
 }
 
 export type TaskInput = Pick<Task, "title" | "listId" | "dueDate" | "recurrence">;
+
+export interface CalendarEvent extends SyncFields {
+  title: string;
+  /** Local day "YYYY-MM-DD". Events start and end on the same day in the MVP. */
+  date: string;
+  allDay: boolean;
+  /** "HH:MM" local time; null when allDay. */
+  start: string | null;
+  end: string | null;
+  location: string;
+}
+
+export type EventInput = Pick<CalendarEvent, "title" | "date" | "allDay" | "start" | "end" | "location">;

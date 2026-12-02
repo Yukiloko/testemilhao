@@ -1,8 +1,8 @@
 // UTD service worker: makes the installed app open without internet.
 // - Pages: network first, falling back to the cached copy (so new deploys show up when online).
 // - Static assets (/_next/static, icons): cache first; their file names change on every build.
-const VERSION = "utd-v2";
-const SHELL = ["/", "/habitos/", "/habitos/novo/", "/habitos/detalhe/", "/habitos/editar/", "/tarefas/", "/tarefas/lista/", "/tarefas/editar/", "/ajustes/", "/manifest.webmanifest", "/icons/icon-192.png"];
+const VERSION = "utd-v3";
+const SHELL = ["/", "/habitos/", "/habitos/novo/", "/habitos/detalhe/", "/habitos/editar/", "/tarefas/", "/tarefas/lista/", "/tarefas/editar/", "/agenda/", "/agenda/evento/", "/ajustes/", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
