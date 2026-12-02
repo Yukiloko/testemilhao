@@ -41,3 +41,35 @@ export const HABIT_COLORS = ["indigo", "teal", "green", "amber", "orange", "rose
 export type HabitColor = (typeof HABIT_COLORS)[number];
 
 export type HabitInput = Pick<Habit, "title" | "icon" | "color" | "frequency" | "target" | "unit" | "reminderTime">;
+
+/** How a recurring task repeats. Month/year rules keep the anchor day so "dia 31" does not drift. */
+export type Recurrence =
+  | { kind: "daily" }
+  | { kind: "weekdays"; days: Weekday[] }
+  | { kind: "monthly"; day: number }
+  | { kind: "yearly"; month: number; day: number };
+
+export const LIST_COLORS = HABIT_COLORS;
+export type ListColor = HabitColor;
+
+export interface TaskList extends SyncFields {
+  name: string;
+  color: ListColor;
+  order: number;
+}
+
+export interface Task extends SyncFields {
+  title: string;
+  /** null = Entrada (inbox). */
+  listId: string | null;
+  /** Local day "YYYY-MM-DD", or null for no date. A recurring task always has one. */
+  dueDate: string | null;
+  recurrence: Recurrence | null;
+  /** Set when a one-off task is done. Recurring tasks move their due date instead. */
+  completedAt: string | null;
+  /** Last time it was ticked (also for recurring tasks). */
+  lastCompletedAt: string | null;
+  order: number;
+}
+
+export type TaskInput = Pick<Task, "title" | "listId" | "dueDate" | "recurrence">;

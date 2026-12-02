@@ -52,9 +52,10 @@ function download() {
 }
 
 export default function SettingsPage() {
-  const { habits, checkins, error } = useAppState();
+  const { tasks, lists, habits, error } = useAppState();
+  const taskCount = tasks.filter((t) => !t.deletedAt).length;
+  const listCount = lists.filter((l) => !l.deletedAt).length;
   const habitCount = liveHabits(habits).length;
-  const checkinCount = checkins.filter((c) => !c.deletedAt).length;
 
   return (
     <>
@@ -68,8 +69,9 @@ export default function SettingsPage() {
         <section className="surface p-5">
           <h2 className="font-semibold">Dados e sincronização</h2>
           <p className="text-muted mt-1 text-sm">
-            Por enquanto os dados ficam salvos só neste navegador ({habitCount} {habitCount === 1 ? "hábito" : "hábitos"}, {checkinCount}{" "}
-            {checkinCount === 1 ? "check-in" : "check-ins"}). A sincronização entre iPhone e computador chega quando o Supabase for conectado.
+            Por enquanto os dados ficam salvos só neste navegador ({taskCount} {taskCount === 1 ? "tarefa" : "tarefas"}, {listCount}{" "}
+            {listCount === 1 ? "lista" : "listas"}, {habitCount} {habitCount === 1 ? "hábito" : "hábitos"}). A sincronização entre iPhone e computador chega
+            quando o Supabase for conectado.
           </p>
           {error && <p className="mt-2 text-sm text-amber-600">{error}</p>}
           <button type="button" className="btn mt-4" onClick={download}>
@@ -86,7 +88,7 @@ export default function SettingsPage() {
           </ol>
         </section>
 
-        <p className="text-muted px-1 text-xs">UTD · versão 0.1</p>
+        <p className="text-muted px-1 text-xs">UTD · versão 0.2</p>
       </div>
     </>
   );

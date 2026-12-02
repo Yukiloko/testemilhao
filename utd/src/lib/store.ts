@@ -1,20 +1,23 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { getAll, putMany } from "./db";
+import { getAll, putMany, type StoreName } from "./db";
 import { checkinKey, indexCheckins } from "./habits";
-import type { Checkin, Habit, HabitInput } from "./types";
+import { completionPatch } from "./tasks";
+import type { Checkin, Habit, HabitInput, Task, TaskInput, TaskList } from "./types";
 
 export interface AppState {
   status: "loading" | "ready" | "error";
   error: string | null;
   habits: Habit[];
   checkins: Checkin[];
+  lists: TaskList[];
+  tasks: Task[];
   /** Active (non-deleted) check-ins by `${habitId}:${date}`. */
   checkinIndex: ReadonlyMap<string, Checkin>;
 }
 
-const EMPTY: AppState = { status: "loading", error: null, habits: [], checkins: [], checkinIndex: new Map() };
+const EMPTY: AppState = { status: "loading", error: null, habits: [], checkins: [], lists: [], tasks: [], checkinIndex: new Map() };
 
 let state: AppState = EMPTY;
 let loadStarted = false;
@@ -28,15 +31,20 @@ function setState(next: Partial<AppState>) {
 
 async function load() {
   try {
-    const [habits, checkins] = await Promise.all([getAll<Habit>("habits"), getAll<Checkin>("checkins")]);
-    setState({ status: "ready", habits, checkins });
+    const [habits, checkins, lists, tasks] = await Promise.all([
+      getAll<Habit>("habits"),
+      getAll<Checkin>("checkins"),
+      getAll<TaskList>("lists"),
+      getAll<Task>("tasks"),
+    ]);
+    setState({ status: "ready", habits, checkins, lists, tasks });
   } catch (error) {
     // Without IndexedDB (private mode on some browsers) the app still works, in memory only.
     setState({ status: "ready", error: error instanceof Error ? error.message : String(error) });
   }
 }
 
-function persist(store: "habits" | "checkins", rows: object[]) {
+function persist(store: StoreName, rows: object[]) {
   putMany(store, rows).catch((error: unknown) => {
     setState({ error: `Não foi possível salvar no aparelho: ${error instanceof Error ? error.message : String(error)}` });
   });
@@ -59,6 +67,20 @@ function now() {
   return new Date().toISOString();
 }
 
+function nextOrder(rows: readonly { order: number }[]) {
+  return Math.max(-1, ...rows.map((r) => r.order)) + 1;
+}
+
+/** Replaces one row of a collection and saves it. */
+function saveRow<K extends "habits" | "lists" | "tasks">(key: K, row: AppState[K][number]) {
+  const rows = state[key] as { id: string }[];
+  const exists = rows.some((r) => r.id === row.id);
+  setState({ [key]: exists ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row] } as Partial<AppState>);
+  persist(key, [row]);
+}
+
+/* ---------- Hábitos ---------- */
+
 /** Habits that exist (not deleted), in display order. */
 export function liveHabits(habits: readonly Habit[]): Habit[] {
   return habits.filter((h) => !h.deletedAt).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
@@ -66,19 +88,14 @@ export function liveHabits(habits: readonly Habit[]): Habit[] {
 
 export function createHabit(input: HabitInput): Habit {
   const stamp = now();
-  const order = Math.max(-1, ...state.habits.map((h) => h.order)) + 1;
-  const habit: Habit = { ...input, id: crypto.randomUUID(), createdAt: stamp, updatedAt: stamp, deletedAt: null, order, archived: false };
-  setState({ habits: [...state.habits, habit] });
-  persist("habits", [habit]);
+  const habit: Habit = { ...input, id: crypto.randomUUID(), createdAt: stamp, updatedAt: stamp, deletedAt: null, order: nextOrder(state.habits), archived: false };
+  saveRow("habits", habit);
   return habit;
 }
 
 export function updateHabit(id: string, patch: Partial<Omit<Habit, "id" | "createdAt">>) {
   const current = state.habits.find((h) => h.id === id);
-  if (!current) return;
-  const changed: Habit = { ...current, ...patch, updatedAt: now() };
-  setState({ habits: state.habits.map((h) => (h === current ? changed : h)) });
-  persist("habits", [changed]);
+  if (current) saveRow("habits", { ...current, ...patch, updatedAt: now() });
 }
 
 export function deleteHabit(id: string) {
@@ -102,7 +119,87 @@ export function setCheckin(habitId: string, date: string, quantity: number) {
   persist("checkins", [row]);
 }
 
+/* ---------- Listas ---------- */
+
+export function liveLists(lists: readonly TaskList[]): TaskList[] {
+  return lists.filter((l) => !l.deletedAt).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+}
+
+export function createList(name: string, color: TaskList["color"]): TaskList {
+  const stamp = now();
+  const list: TaskList = { id: crypto.randomUUID(), name: name.trim(), color, order: nextOrder(state.lists), createdAt: stamp, updatedAt: stamp, deletedAt: null };
+  saveRow("lists", list);
+  return list;
+}
+
+export function updateList(id: string, patch: Partial<Pick<TaskList, "name" | "color" | "order">>) {
+  const current = state.lists.find((l) => l.id === id);
+  if (current) saveRow("lists", { ...current, ...patch, updatedAt: now() });
+}
+
+/** Deletes a list; its tasks move to Entrada instead of being lost. */
+export function deleteList(id: string) {
+  const stamp = now();
+  const moved = state.tasks.filter((t) => t.listId === id).map((t) => ({ ...t, listId: null, updatedAt: stamp }));
+  if (moved.length > 0) {
+    const byId = new Map(moved.map((t) => [t.id, t]));
+    setState({ tasks: state.tasks.map((t) => byId.get(t.id) ?? t) });
+    persist("tasks", moved);
+  }
+  const current = state.lists.find((l) => l.id === id);
+  if (current) saveRow("lists", { ...current, deletedAt: stamp, updatedAt: stamp });
+}
+
+/* ---------- Tarefas ---------- */
+
+export function liveTasks(tasks: readonly Task[]): Task[] {
+  return tasks.filter((t) => !t.deletedAt);
+}
+
+export function createTask(input: TaskInput): Task {
+  const stamp = now();
+  const task: Task = {
+    ...input,
+    title: input.title.trim(),
+    id: crypto.randomUUID(),
+    completedAt: null,
+    lastCompletedAt: null,
+    order: nextOrder(state.tasks),
+    createdAt: stamp,
+    updatedAt: stamp,
+    deletedAt: null,
+  };
+  saveRow("tasks", task);
+  return task;
+}
+
+export function updateTask(id: string, patch: Partial<Omit<Task, "id" | "createdAt">>) {
+  const current = state.tasks.find((t) => t.id === id);
+  if (current) saveRow("tasks", { ...current, ...patch, updatedAt: now() });
+}
+
+/** Ticks a task. Returns the task as it was, so the caller can offer "Desfazer". */
+export function completeTask(id: string, today: string): Task | null {
+  const current = state.tasks.find((t) => t.id === id);
+  if (!current) return null;
+  updateTask(id, completionPatch(current, today, now()));
+  return current;
+}
+
+export function reopenTask(id: string) {
+  updateTask(id, { completedAt: null });
+}
+
+/** Puts a task back exactly as it was (used by "Desfazer"). */
+export function restoreTask(snapshot: Task) {
+  saveRow("tasks", { ...snapshot, updatedAt: now() });
+}
+
+export function deleteTask(id: string) {
+  updateTask(id, { deletedAt: now() });
+}
+
 /** Full local backup, used by Ajustes → Exportar. */
 export function exportData() {
-  return { app: "UTD", version: 1, exportedAt: now(), habits: state.habits, checkins: state.checkins };
+  return { app: "UTD", version: 2, exportedAt: now(), lists: state.lists, tasks: state.tasks, habits: state.habits, checkins: state.checkins };
 }

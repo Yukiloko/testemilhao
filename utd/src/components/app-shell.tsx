@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType, ReactNode, SVGProps } from "react";
-import { CalendarIcon, CheckCircleIcon, SettingsIcon, SunIcon, TargetIcon } from "./icons";
+import { CheckCircleIcon, ListIcon, SettingsIcon, SunIcon } from "./icons";
 
 interface Tab {
   href: string;
@@ -13,9 +13,8 @@ interface Tab {
 
 const TABS: Tab[] = [
   { href: "/", label: "Hoje", Icon: SunIcon },
+  { href: "/tarefas/", label: "Tarefas", Icon: ListIcon },
   { href: "/habitos/", label: "Hábitos", Icon: CheckCircleIcon },
-  { href: "/agenda/", label: "Agenda", Icon: CalendarIcon },
-  { href: "/metas/", label: "Metas", Icon: TargetIcon },
   { href: "/ajustes/", label: "Ajustes", Icon: SettingsIcon },
 ];
 
@@ -24,7 +23,7 @@ function isActive(pathname: string, href: string) {
   return pathname.startsWith(href.replace(/\/$/, ""));
 }
 
-/** Same five tabs everywhere: a side menu on wide screens, a bottom bar on the phone. */
+/** Same four tabs everywhere: a side menu on wide screens, a bottom bar on the phone. */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
 
@@ -63,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t backdrop-blur-xl md:hidden"
         style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--surface) 88%, transparent)" }}
       >
-        <ul className="mx-auto grid max-w-md grid-cols-5">
+        <ul className="mx-auto grid max-w-md grid-cols-4">
           {TABS.map(({ href, label, Icon }) => {
             const active = isActive(pathname, href);
             return (

@@ -108,3 +108,8 @@ body {
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Dividers between rows inside a card follow the theme. */
+.surface.divide-y > * {
+  border-color: var(--border);
+}

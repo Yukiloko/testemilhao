@@ -17,7 +17,7 @@ export default function NewHabitPage() {
         submitLabel="Criar hábito"
         onSubmit={(input) => {
           createHabit(input);
-          router.push("/");
+          router.push("/habitos/");
         }}
       />
     </>

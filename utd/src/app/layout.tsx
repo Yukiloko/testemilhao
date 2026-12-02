@@ -2,12 +2,13 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ServiceWorker } from "@/components/service-worker";
+import { Toaster } from "@/components/toast";
 import { themeBootScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "UTD",
-  description: "Hábitos, metas e agenda num lugar só.",
+  description: "Tarefas, listas e hábitos num lugar só.",
   manifest: "/manifest.webmanifest",
   applicationName: "UTD",
   appleWebApp: { capable: true, title: "UTD", statusBarStyle: "default" },
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="font-sans antialiased">
         <AppShell>{children}</AppShell>
+        <Toaster />
         <ServiceWorker />
       </body>
     </html>

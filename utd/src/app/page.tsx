@@ -2,37 +2,40 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { HabitRow, Loading, PageHeader, ProgressRing } from "@/components/habit-ui";
-import { PlusIcon } from "@/components/icons";
-import { formatLongDate } from "@/lib/dates";
+import { HabitRow, Loading, PageHeader } from "@/components/habit-ui";
+import { QuickAdd, TaskGroup, TaskRow } from "@/components/task-ui";
+import { formatLongDate, toDateKey } from "@/lib/dates";
 import { dayProgress, isDueOn } from "@/lib/habits";
-import { liveHabits, useAppState } from "@/lib/store";
+import { liveHabits, liveLists, liveTasks, useAppState } from "@/lib/store";
+import { bucketOf, compareTasks, isOpen } from "@/lib/tasks";
 import { useToday } from "@/lib/use-today";
 
 export default function TodayPage() {
   const today = useToday();
-  const { status, habits, checkinIndex, error } = useAppState();
+  const { status, error, tasks, lists, habits, checkinIndex } = useAppState();
 
-  const active = useMemo(() => liveHabits(habits).filter((h) => !h.archived), [habits]);
-  const due = useMemo(() => (today ? active.filter((h) => isDueOn(h, checkinIndex, today)) : []), [active, checkinIndex, today]);
+  const listsById = useMemo(() => new Map(liveLists(lists).map((l) => [l.id, l])), [lists]);
+  const view = useMemo(() => {
+    if (!today) return null;
+    const live = liveTasks(tasks);
+    const open = live.filter(isOpen).sort(compareTasks);
+    return {
+      overdue: open.filter((t) => bucketOf(t, today) === "overdue"),
+      dueToday: open.filter((t) => bucketOf(t, today) === "today"),
+      doneToday: live.filter((t) => t.completedAt && toDateKey(new Date(t.completedAt)) === today),
+    };
+  }, [tasks, today]);
+  const activeHabits = useMemo(() => liveHabits(habits).filter((h) => !h.archived), [habits]);
 
-  if (status === "loading" || !today) return <Loading />;
+  if (status === "loading" || !today || !view) return <Loading />;
 
-  const progress = dayProgress(active, checkinIndex, today);
-  const complete = progress.total > 0 && progress.done === progress.total;
+  const habitsToday = activeHabits.filter((h) => isDueOn(h, checkinIndex, today));
+  const habitProgress = dayProgress(activeHabits, checkinIndex, today);
+  const openCount = view.overdue.length + view.dueToday.length;
 
   return (
     <>
-      <PageHeader
-        eyebrow={formatLongDate(today)}
-        title="Hoje"
-        action={
-          <Link href="/habitos/novo/" className="btn btn-primary !px-3" aria-label="Novo hábito">
-            <PlusIcon className="size-5" />
-            <span className="hidden sm:inline">Novo hábito</span>
-          </Link>
-        }
-      />
+      <PageHeader eyebrow={formatLongDate(today)} title="Hoje" />
 
       {error && (
         <p role="alert" className="surface mb-4 p-3 text-sm text-amber-600">
@@ -40,49 +43,57 @@ export default function TodayPage() {
         </p>
       )}
 
-      {active.length === 0 ? (
-        <section className="surface flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <p className="text-lg font-semibold">Comece pelo primeiro hábito</p>
-          <p className="text-muted max-w-xs text-sm">Água, leitura, treino, dormir cedo… crie um hábito e ele aparece aqui todos os dias em que for devido.</p>
-          <Link href="/habitos/novo/" className="btn btn-primary mt-2">
-            <PlusIcon className="size-5" /> Criar hábito
-          </Link>
-        </section>
-      ) : (
-        <>
-          <section className="surface mb-5 flex items-center gap-5 p-5">
-            <ProgressRing done={progress.done} total={progress.total} />
-            <div>
-              {complete ? (
-                <>
-                  <p className="text-lg font-bold">Dia completo</p>
-                  <p className="text-muted text-sm">Todos os hábitos de hoje estão feitos.</p>
-                </>
-              ) : progress.total === 0 ? (
-                <>
-                  <p className="text-lg font-bold">Nada para hoje</p>
-                  <p className="text-muted text-sm">Nenhum hábito está programado para hoje.</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-lg font-bold">
-                    {progress.done} de {progress.total} feitos
-                  </p>
-                  <p className="text-muted text-sm">
-                    {progress.total - progress.done === 1 ? "Falta 1 hábito." : `Faltam ${progress.total - progress.done} hábitos.`}
-                  </p>
-                </>
-              )}
-            </div>
-          </section>
+      <QuickAdd placeholder="Adicionar tarefa para hoje" listId={null} dueDate={today} />
 
-          <h2 className="text-muted mb-2 px-1 text-xs font-semibold tracking-wider uppercase">Hábitos</h2>
+      {openCount === 0 && (
+        <p className="surface text-muted mb-5 px-5 py-8 text-center text-sm">
+          {view.doneToday.length > 0 ? "Tudo feito por hoje." : "Nenhuma tarefa para hoje. Escreva acima para adicionar."}
+        </p>
+      )}
+
+      {view.overdue.length > 0 && (
+        <TaskGroup title="Atrasadas" count={view.overdue.length} tone="danger">
+          {view.overdue.map((t) => (
+            <TaskRow key={t.id} task={t} today={today} list={t.listId ? listsById.get(t.listId) : null} showList />
+          ))}
+        </TaskGroup>
+      )}
+
+      {view.dueToday.length > 0 && (
+        <TaskGroup title="Hoje" count={view.dueToday.length}>
+          {view.dueToday.map((t) => (
+            <TaskRow key={t.id} task={t} today={today} list={t.listId ? listsById.get(t.listId) : null} showList showDate={false} />
+          ))}
+        </TaskGroup>
+      )}
+
+      {view.doneToday.length > 0 && (
+        <details className="mb-6">
+          <summary className="text-muted mb-1.5 cursor-pointer px-1 text-xs font-semibold tracking-wider uppercase">Concluídas hoje · {view.doneToday.length}</summary>
+          <ul className="surface divide-y px-3" style={{ borderColor: "var(--border)" }}>
+            {view.doneToday.map((t) => (
+              <TaskRow key={t.id} task={t} today={today} showDate={false} />
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {habitsToday.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-1.5 flex items-baseline justify-between px-1">
+            <h2 className="text-muted text-xs font-semibold tracking-wider uppercase">
+              Hábitos · {habitProgress.done}/{habitProgress.total}
+            </h2>
+            <Link href="/habitos/" className="text-xs font-medium" style={{ color: "var(--accent)" }}>
+              Ver todos
+            </Link>
+          </div>
           <ul className="flex flex-col gap-2">
-            {due.map((habit) => (
+            {habitsToday.map((habit) => (
               <HabitRow key={habit.id} habit={habit} date={today} index={checkinIndex} today={today} />
             ))}
           </ul>
-        </>
+        </section>
       )}
     </>
   );

@@ -83,3 +83,28 @@ export const FlameIcon = (p: IconProps) => (
     <path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.4-5.4 3.8-8.3.5 2 1.6 3.2 2.7 3.7.3-2.6 1.4-4.9 3.4-6.7.2 3.3 3.1 5.8 3.1 10.1C18.5 18.1 15.9 21 12 21Z" />
   </Base>
 );
+
+export const RepeatIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M17 2.5 20.5 6 17 9.5" />
+    <path d="M3.5 11.5V10A4 4 0 0 1 7.5 6h13" />
+    <path d="M7 21.5 3.5 18 7 14.5" />
+    <path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13" />
+  </Base>
+);
+
+export const InboxIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5" />
+    <path d="M5.5 5.5h13l2 8v5a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18.5v-5Z" />
+  </Base>
+);
+
+export const ListIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M9 6h11M9 12h11M9 18h11" />
+    <circle cx="4.5" cy="6" r="1" fill="currentColor" />
+    <circle cx="4.5" cy="12" r="1" fill="currentColor" />
+    <circle cx="4.5" cy="18" r="1" fill="currentColor" />
+  </Base>
+);
