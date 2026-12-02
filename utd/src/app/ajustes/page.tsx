@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { AccountSection } from "@/components/account";
 import { PageHeader } from "@/components/habit-ui";
 import { toDateKey } from "@/lib/dates";
 import { exportData, liveHabits, useAppState } from "@/lib/store";
@@ -52,7 +53,8 @@ function download() {
 }
 
 export default function SettingsPage() {
-  const { tasks, lists, habits, error } = useAppState();
+  const { tasks, lists, habits, events, error } = useAppState();
+  const eventCount = events.filter((e) => !e.deletedAt).length;
   const taskCount = tasks.filter((t) => !t.deletedAt).length;
   const listCount = lists.filter((l) => !l.deletedAt).length;
   const habitCount = liveHabits(habits).length;
@@ -67,11 +69,15 @@ export default function SettingsPage() {
         </section>
 
         <section className="surface p-5">
-          <h2 className="font-semibold">Dados e sincronização</h2>
+          <h2 className="font-semibold">Conta e sincronização</h2>
+          <AccountSection />
+        </section>
+
+        <section className="surface p-5">
+          <h2 className="font-semibold">Dados neste aparelho</h2>
           <p className="text-muted mt-1 text-sm">
-            Por enquanto os dados ficam salvos só neste navegador ({taskCount} {taskCount === 1 ? "tarefa" : "tarefas"}, {listCount}{" "}
-            {listCount === 1 ? "lista" : "listas"}, {habitCount} {habitCount === 1 ? "hábito" : "hábitos"}). A sincronização entre iPhone e computador chega
-            quando o Supabase for conectado.
+            {taskCount} {taskCount === 1 ? "tarefa" : "tarefas"}, {eventCount} {eventCount === 1 ? "evento" : "eventos"}, {listCount}{" "}
+            {listCount === 1 ? "lista" : "listas"} e {habitCount} {habitCount === 1 ? "hábito" : "hábitos"}.
           </p>
           {error && <p className="mt-2 text-sm text-amber-600">{error}</p>}
           <button type="button" className="btn mt-4" onClick={download}>
@@ -88,7 +94,7 @@ export default function SettingsPage() {
           </ol>
         </section>
 
-        <p className="text-muted px-1 text-xs">UTD · versão 0.3</p>
+        <p className="text-muted px-1 text-xs">UTD · versão 0.4</p>
       </div>
     </>
   );

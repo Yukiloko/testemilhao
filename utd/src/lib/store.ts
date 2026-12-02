@@ -46,9 +46,54 @@ async function load() {
   }
 }
 
-function persist(store: StoreName, rows: object[]) {
+type ChangeListener = (store: StoreName, ids: string[]) => void;
+let changeListener: ChangeListener | null = null;
+
+/** Lets the sync layer hear about every local write (it marks the rows dirty and schedules a push). */
+export function onLocalChange(listener: ChangeListener | null) {
+  changeListener = listener;
+}
+
+function writeLocal(store: StoreName, rows: object[]) {
   putMany(store, rows).catch((error: unknown) => {
     setState({ error: `Não foi possível salvar no aparelho: ${error instanceof Error ? error.message : String(error)}` });
+  });
+}
+
+function persist(store: StoreName, rows: { id: string }[]) {
+  writeLocal(store, rows);
+  changeListener?.(store, rows.map((r) => r.id));
+}
+
+type Collection = "habits" | "checkins" | "lists" | "tasks" | "events";
+
+/** Current rows of a collection (deleted ones included), for the sync layer. */
+export function rowsOf(kind: Collection): readonly { id: string; updatedAt: string; deletedAt: string | null }[] {
+  return state[kind];
+}
+
+/** Rows that came from the server: merged into memory and saved on the device, without being re-sent. */
+export function applyRemote(kind: Collection, rows: { id: string }[]) {
+  if (rows.length === 0) return;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const current = state[kind] as { id: string }[];
+  const merged = current.map((r) => byId.get(r.id) ?? r);
+  const known = new Set(current.map((r) => r.id));
+  for (const r of rows) if (!known.has(r.id)) merged.push(r);
+  setState({ [kind]: merged } as Partial<AppState>);
+  writeLocal(kind, rows);
+}
+
+/** Resolves once the local data has been loaded from the device. */
+export function whenLoaded(): Promise<void> {
+  if (state.status !== "loading") return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = subscribe(() => {
+      if (state.status !== "loading") {
+        unsubscribe();
+        resolve();
+      }
+    });
   });
 }
 
